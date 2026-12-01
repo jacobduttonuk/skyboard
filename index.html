@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calm, glanceable, readable from the sofa
+IDEA: an airport split-flap departures board crossed with a radar scope
+PICTURE: big flap route for the plane overhead, live radar of everything around
+COLOUR and TYPE: charcoal flaps, warm white letters, one signal yellow; Barlow Condensed
+LAYOUT: 16:9 TV, hero + radar on top, board of the rest beneath, all in vw units
+*/
+:root{--bg:#0f1113;--flap:#1c1f23;--flap2:#16181b;--ink:#f1ede3;--dim:#8d9196;--acc:#ffd23f;--line:#2a2e33}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;cursor:none}
+body{font-family:Barlow,system-ui,sans-serif;font-size:1.1vw}
+#wrap{position:absolute;inset:0;padding:2.4vw 3vw;display:grid;grid-template-rows:auto 1fr auto;gap:1.6vw;transition:transform 4s ease}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:2vw}
+header h1{font:600 2.2vw/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+header h1 span{color:var(--dim);font-weight:500}
+#clock{font:600 2.6vw/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#status{color:var(--dim);font-size:1vw;margin-left:auto;margin-right:2vw}
+#status b{color:var(--acc);font-weight:500}
+main{display:grid;grid-template-columns:1.55fr 1fr;gap:2.5vw;min-height:0}
+.lbl{color:var(--dim);font:600 1vw/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.lbl.acc{color:var(--acc)}
+#hero{display:flex;flex-direction:column;justify-content:center;gap:1.4vw;min-width:0}
+#who{display:flex;align-items:center;gap:1.2vw}
+#airline{font:500 1.9vw/1.1 "Barlow Condensed",sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1.5vw}
+.end .city{font:600 2.3vw/1.1 "Barlow Condensed",sans-serif;margin-top:.6vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.end .apt{color:var(--dim);font-size:1vw;margin-top:.2vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.end.to{text-align:right}.end.to .flaps{justify-content:flex-end}
+.arrow{width:6vw;height:2vw}
+.flaps{display:flex;gap:.25vw}
+.f{position:relative;display:inline-grid;place-items:center;background:linear-gradient(var(--flap) 50%,var(--flap2) 50%);border-radius:.35vw;font-family:"Barlow Condensed",sans-serif;font-weight:700;color:var(--ink);box-shadow:0 .2vw .4vw #0008}
+.f::after{content:"";position:absolute;left:0;right:0;top:50%;height:.12vw;background:#000a}
+.f.flip{animation:flip .5s ease-out}
+@keyframes flip{0%{transform:rotateX(0);filter:brightness(1)}45%{transform:rotateX(85deg);filter:brightness(.4)}100%{transform:rotateX(0);filter:brightness(1)}}
+.xl .f{width:3.6vw;height:5vw;font-size:4.2vw}
+.md .f{width:2.3vw;height:3.1vw;font-size:2.5vw}
+.sm .f{width:1.45vw;height:2vw;font-size:1.55vw;border-radius:.22vw}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1vw;border-top:.1vw solid var(--line);padding-top:1.2vw}
+.stats div b{display:block;font:600 2vw/1.1 "Barlow Condensed",sans-serif;margin-top:.4vw;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats div b small{font-size:1.1vw;color:var(--dim);font-weight:500;margin-left:.2vw}
+.up{color:var(--acc)}
+#radarbox{position:relative;display:grid;place-items:center;min-height:0}
+#radar{width:100%;height:100%;max-height:34vw}
+@keyframes sweep{to{transform:rotate(360deg)}}
+#sweep{transform-origin:100px 100px;animation:sweep 6s linear infinite}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:0 .8vw .6vw 0}
+td{padding:.45vw .8vw .45vw 0;border-top:.1vw solid var(--line);font-size:1.25vw;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.city{color:var(--dim);max-width:12vw;overflow:hidden;text-overflow:ellipsis}
+#msg{position:absolute;left:50%;bottom:1.2vw;transform:translateX(-50%);background:#000c;border:.1vw solid var(--line);padding:.6vw 1.2vw;border-radius:2vw;font-size:1vw;color:var(--dim);display:none}
+#empty{display:none;font:600 3vw/1.2 "Barlow Condensed",sans-serif;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){#sweep{animation:none}.f.flip{animation:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>Above <span id="place">Yas Island</span></h1>
+    <div id="status">Connecting to the flight feed</div>
+    <div id="clock">--:--</div>
+  </header>
+  <main>
+    <section id="hero">
+      <div id="empty">Clear skies. No planes within range right now.</div>
+      <div id="heroBody">
+        <div id="who" style="margin-bottom:1.6vw"><div class="flaps xl" id="callsign"></div><div><div class="lbl acc" id="heroLbl">Overhead now</div><div id="airline"></div></div></div>
+        <div class="route">
+          <div class="end"><div class="lbl">From</div><div class="flaps md" id="fromCode" style="margin-top:.5vw"></div><div class="city" id="fromCity"></div><div class="apt" id="fromApt"></div></div>
+          <svg class="arrow" viewBox="0 0 60 20"><path d="M2 10h50M44 3l9 7-9 7" fill="none" stroke="#ffd23f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="end to"><div class="lbl">To</div><div class="flaps md" id="toCode" style="margin-top:.5vw"></div><div class="city" id="toCity"></div><div class="apt" id="toApt"></div></div>
+        </div>
+        <div class="stats" style="margin-top:1.8vw">
+          <div><span class="lbl">Aircraft</span><b id="sType">-</b></div>
+          <div><span class="lbl">Altitude</span><b id="sAlt">-</b></div>
+          <div><span class="lbl">Speed</span><b id="sSpd">-</b></div>
+          <div><span class="lbl">Distance</span><b id="sDist">-</b></div>
+          <div><span class="lbl">Heading</span><b id="sHdg">-</b></div>
+        </div>
+      </div>
+    </section>
+    <section id="radarbox"><svg id="radar" viewBox="0 0 200 200"></svg></section>
+  </main>
+  <section>
+    <table>
+      <thead><tr><th class="lbl">Flight</th><th class="lbl">From</th><th class="lbl"></th><th class="lbl">To</th><th class="lbl"></th><th class="lbl">Aircraft</th><th class="lbl n">Altitude</th><th class="lbl n">Distance</th></tr></thead>
+      <tbody id="board"></tbody>
+    </table>
+  </section>
+  <div id="msg"></div>
+</div>
+<script>
+{
+// ---------- Settings (change via the address: ?lat=24.49&lon=54.61&km=30&name=Yas%20Island) ----------
+const q = new URLSearchParams(location.search);
+const LAT = parseFloat(q.get('lat')) || 24.488;
+const LON = parseFloat(q.get('lon')) || 54.608;
+const KM = Math.min(Math.max(parseFloat(q.get('km')) || 20, 5), 150);
+const NAME = q.get('name') || 'Yas Island';
+const SHOW_GROUND = q.get('ground') === '1';
+const DEMO = q.get('demo') === '1';
+const REFRESH = 10000, ROWS = 7;
+document.getElementById('place').textContent = NAME;
+
+const AIRLINES = {ETD:'Etihad Airways',UAE:'Emirates',FDB:'flydubai',ABY:'Air Arabia',ADY:'Air Arabia Abu Dhabi',WMT:'Wizz Air Abu Dhabi',QTR:'Qatar Airways',SVA:'Saudia',FAD:'flyadeal',KNE:'flynas',GFA:'Gulf Air',OMA:'Oman Air',OMS:'SalamAir',KAC:'Kuwait Airways',JZR:'Jazeera Airways',RJA:'Royal Jordanian',MEA:'Middle East Airlines',MSR:'EgyptAir',RAM:'Royal Air Maroc',THY:'Turkish Airlines',PGT:'Pegasus',BAW:'British Airways',VIR:'Virgin Atlantic',EZY:'easyJet',DLH:'Lufthansa',AFR:'Air France',KLM:'KLM',SWR:'Swiss',AUA:'Austrian',ITY:'ITA Airways',IBE:'Iberia',AFL:'Aeroflot',SIA:'Singapore Airlines',CPA:'Cathay Pacific',QFA:'Qantas',ANZ:'Air New Zealand',THA:'Thai Airways',MAS:'Malaysia Airlines',GIA:'Garuda Indonesia',PAL:'Philippine Airlines',CEB:'Cebu Pacific',AIC:'Air India',AXB:'Air India Express',IGO:'IndiGo',SEJ:'SpiceJet',AKJ:'Akasa Air',PIA:'PIA',ALK:'SriLankan',BBC:'Biman Bangladesh',RNA:'Nepal Airlines',ETH:'Ethiopian',KQA:'Kenya Airways',SAA:'South African',CCA:'Air China',CES:'China Eastern',CSN:'China Southern',KAL:'Korean Air',JAL:'Japan Airlines',ANA:'ANA',AAL:'American Airlines',UAL:'United',DAL:'Delta',ACA:'Air Canada',AZG:'Silk Way',UZB:'Uzbekistan Airways',KZR:'Air Astana',AZE:'Azerbaijan Airlines',IRA:'Iran Air',IAW:'Iraqi Airways',FDX:'FedEx',UPS:'UPS',GEC:'Lufthansa Cargo',CLX:'Cargolux',MPH:'Martinair',AUH:'Abu Dhabi Aviation',UAF:'UAE Air Force',VJT:'VistaJet'};
+const TYPES = {A388:'A380',A359:'A350-900',A35K:'A350-1000',A332:'A330-200',A333:'A330-300',A339:'A330-900',A319:'A319',A320:'A320',A20N:'A320neo',A321:'A321',A21N:'A321neo',A318:'A318',BCS3:'A220-300',B77W:'777-300ER',B77L:'777-200LR',B772:'777-200',B773:'777-300',B778:'777-8',B779:'777-9',B788:'787-8',B789:'787-9',B78X:'787-10',B738:'737-800',B737:'737-700',B38M:'737 MAX 8',B39M:'737 MAX 9',B744:'747-400',B748:'747-8',B763:'767-300',B752:'757-200',E190:'E190',E195:'E195',E75L:'E175',AT76:'ATR 72',DH8D:'Dash 8',C17:'C-17',GLF6:'Gulfstream G650',GLEX:'Global Express',CL60:'Challenger 600',A139:'AW139 helicopter',A169:'AW169 helicopter',EC35:'H135 helicopter',S76:'S-76 helicopter'};
+
+const $ = id => document.getElementById(id);
+const routes = new Map(); // callsign -> {from,to} | null
+let planes = [], lastOk = 0, failCount = 0, demoMode = DEMO;
+
+// ---------- Split-flap ----------
+function flaps(el, text, len){
+  text = (text || '').toUpperCase().padEnd(len, ' ').slice(0, len);
+  if (el.children.length !== len){ el.innerHTML = ''; for (let i=0;i<len;i++){ const s=document.createElement('span'); s.className='f'; el.appendChild(s);} }
+  [...el.children].forEach((s,i)=>{ const c = text[i] === ' ' ? ' ' : text[i]; if (s.textContent !== c){ s.textContent = c; s.classList.remove('flip'); void s.offsetWidth; s.classList.add('flip'); } });
+}
+
+// ---------- Maths ----------
+const R = 6371;
+function geo(lat, lon){
+  const dLat = (lat-LAT)*Math.PI/180, dLon = (lon-LON)*Math.PI/180;
+  const north = dLat*R, east = dLon*R*Math.cos(LAT*Math.PI/180);
+  return {north, east, dist: Math.hypot(north, east)};
+}
+const fmt = n => Math.round(n).toLocaleString('en-GB');
+const compass = d => ['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+const cs = a => (a.flight || '').trim();
+const airline = c => AIRLINES[c.slice(0,3)] || '';
+const typeName = t => TYPES[t] || t || '';
+
+// ---------- Data ----------
+async function getJSON(url, opts){
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 9000);
+  try { const r = await fetch(url, {...opts, signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function fetchPlanes(){
+  const nm = Math.ceil(KM/1.852) + 2;
+  const urls = [`https://api.adsb.lol/v2/lat/${LAT}/lon/${LON}/dist/${nm}`, `https://opendata.adsb.fi/api/v2/lat/${LAT}/lon/${LON}/dist/${nm}`];
+  for (const u of urls){ try { const d = await getJSON(u); const list = d.ac || d.aircraft; if (Array.isArray(list)) return list; } catch(e){} }
+  throw new Error('feed');
+}
+function apt(a){ return a ? {code: a.iata || a.icao || '', city: a.location || a.municipality || a.name || '', name: a.name || ''} : null; }
+async function fetchRoutes(list){
+  const need = list.filter(a => cs(a) && !routes.has(cs(a))).slice(0, 25);
+  if (!need.length) return;
+  try {
+    const body = JSON.stringify({planes: need.map(a => ({callsign: cs(a), lat: a.lat, lng: a.lon}))});
+    const res = await getJSON('https://api.adsb.lol/api/0/routeset', {method:'POST', headers:{'Content-Type':'application/json'}, body});
+    const got = new Set();
+    for (const r of res || []){
+      const ap = r._airports || [];
+      if (ap.length >= 2){ routes.set(r.callsign, {from: apt(ap[0]), to: apt(ap[ap.length-1])}); got.add(r.callsign); }
+    }
+    need.forEach(a => { if (!got.has(cs(a))) routes.set(cs(a), null); });
+  } catch(e){
+    // Fallback: look up the nearest few one by one
+    for (const a of need.slice(0, 4)){
+      try {
+        const d = await getJSON(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs(a))}`);
+        const f = d.response && d.response.flightroute;
+        routes.set(cs(a), f ? {from: apt({iata:f.origin.iata_code, location:f.origin.municipality, name:f.origin.name}), to: apt({iata:f.destination.iata_code, location:f.destination.municipality, name:f.destination.name})} : null);
+      } catch(e2){ }
+    }
+  }
+}
+
+// ---------- Render ----------
+function render(){
+  const list = planes;
+  const hero = list[0];
+  $('empty').style.display = hero ? 'none' : 'block';
+  $('heroBody').style.display = hero ? 'block' : 'none';
+  if (hero){
+    const c = cs(hero) || hero.r || hero.hex.toUpperCase();
+    flaps($('callsign'), c, 7);
+    $('heroLbl').textContent = hero._g.dist < 3 ? 'Overhead now' : 'Closest to you';
+    $('airline').textContent = airline(c) || (hero.r ? 'Reg ' + hero.r : 'Unknown operator');
+    const r = routes.get(cs(hero));
+    flaps($('fromCode'), r ? r.from.code : '---', 3);
+    flaps($('toCode'), r ? r.to.code : '---', 3);
+    $('fromCity').textContent = r ? r.from.city : 'Route not known';
+    $('toCity').textContent = r ? r.to.city : '';
+    $('fromApt').textContent = r && r.from.name !== r.from.city ? r.from.name : '';
+    $('toApt').textContent = r && r.to.name !== r.to.city ? r.to.name : '';
+    $('sType').textContent = typeName(hero.t) || '-';
+    const alt = hero.alt_baro, rate = hero.baro_rate || hero.geom_rate || 0;
+    const trend = rate > 300 ? ' <small class="up">▲</small>' : rate < -300 ? ' <small class="up">▼</small>' : '';
+    $('sAlt').innerHTML = (typeof alt === 'number' ? fmt(alt) + '<small>ft</small>' : 'Ground') + trend;
+    $('sSpd').innerHTML = hero.gs ? fmt(hero.gs*1.852) + '<small>km/h</small>' : '-';
+    $('sDist').innerHTML = hero._g.dist.toFixed(1) + '<small>km ' + compass((Math.atan2(hero._g.east, hero._g.north)*180/Math.PI+360)%360) + '</small>';
+    $('sHdg').innerHTML = typeof hero.track === 'number' ? Math.round(hero.track) + '°<small>' + compass(hero.track) + '</small>' : '-';
+  }
+  // Board
+  $('board').innerHTML = list.slice(1, ROWS+1).map(a => {
+    const c = cs(a) || a.r || a.hex.toUpperCase(), r = routes.get(cs(a));
+    const alt = typeof a.alt_baro === 'number' ? fmt(a.alt_baro) + ' ft' : 'Ground';
+    return `<tr data-c="${esc(c)}"><td><span class="flaps sm" data-f="${esc(c)}" data-n="7"></span></td>
+      <td><span class="flaps sm" data-f="${esc(r ? r.from.code : '')}" data-n="3"></span></td><td class="city">${esc(r ? r.from.city : '')}</td>
+      <td><span class="flaps sm" data-f="${esc(r ? r.to.code : '')}" data-n="3"></span></td><td class="city">${esc(r ? r.to.city : '')}</td>
+      <td>${esc(typeName(a.t))}</td><td class="n">${alt}</td><td class="n">${a._g.dist.toFixed(1)} km</td></tr>`;
+  }).join('');
+  document.querySelectorAll('#board .flaps').forEach(el => flaps(el, el.dataset.f, +el.dataset.n));
+  drawRadar(list);
+  const n = list.length;
+  $('status').innerHTML = demoMode ? '<b>Sample data</b> (live feed not reachable from here)' : `<b>${n}</b> plane${n===1?'':'s'} within ${KM} km`;
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+function drawRadar(list){
+  const sc = 92/KM;
+  let s = `<defs><radialGradient id="g"><stop offset="0" stop-color="#1b2a22"/><stop offset="1" stop-color="#111416"/></radialGradient>
+    <linearGradient id="sw" x1="0" x2="1"><stop offset="0" stop-color="#ffd23f" stop-opacity="0"/><stop offset="1" stop-color="#ffd23f" stop-opacity=".18"/></linearGradient></defs>
+    <circle cx="100" cy="100" r="96" fill="url(#g)" stroke="#2a2e33"/>`;
+  [1/3, 2/3, 1].forEach(f => { s += `<circle cx="100" cy="100" r="${92*f}" fill="none" stroke="#2f3a34" stroke-width=".5"/><text x="${100+92*f*0.71+2}" y="${100-92*f*0.71}" fill="#6f7a74" font-size="5" font-family="Barlow">${Math.round(KM*f)} km</text>`; });
+  s += `<path d="M100 8V192M8 100H192" stroke="#2f3a34" stroke-width=".4"/><text x="100" y="6.5" fill="#8d9196" font-size="5.5" text-anchor="middle" font-family="Barlow Condensed">N</text>`;
+  s += `<g id="sweep"><path d="M100 100L100 8A92 92 0 0 1 165 35Z" fill="url(#sw)"/></g>`;
+  s += `<circle cx="100" cy="100" r="2.2" fill="#f1ede3"/><text x="100" y="109" fill="#8d9196" font-size="4.5" text-anchor="middle" font-family="Barlow">You</text>`;
+  [...list].reverse().forEach((a, i) => {
+    const x = 100 + a._g.east*sc, y = 100 - a._g.north*sc, hero = a === list[0];
+    if (Math.hypot(x-100, y-100) > 95) return;
+    const col = hero ? '#ffd23f' : '#cfd3cf', size = hero ? 1.5 : 1;
+    s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.track||0}) scale(${size})"><path d="M0-5L1-1.2 5 .8V2L1 1 .7 3.6 2 4.6V5.4L0 4.8-2 5.4V4.6L-.7 3.6-1 1-5 2V.8L-1-1.2Z" fill="${col}"/></g>`;
+    if (hero || list.indexOf(a) < 4) s += `<text x="${(x+5).toFixed(1)}" y="${(y-4).toFixed(1)}" fill="${col}" font-size="${hero?6:4.6}" font-family="Barlow Condensed" font-weight="600">${esc(cs(a) || a.r || '')}</text>`;
+  });
+  $('radar').innerHTML = s;
+}
+
+// ---------- Loop ----------
+function prepare(raw){
+  return raw.filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
+    .filter(a => SHOW_GROUND || a.alt_baro !== 'ground')
+    .map(a => ({...a, _g: geo(a.lat, a.lon)}))
+    .filter(a => a._g.dist <= KM)
+    .sort((a, b) => a._g.dist - b._g.dist);
+}
+function showMsg(t){ const m = $('msg'); m.textContent = t; m.style.display = t ? 'block' : 'none'; }
+async function tick(){
+  if (demoMode){ planes = prepare(DEMO_DATA()); render(); return; }
+  try {
+    const raw = await fetchPlanes();
+    planes = prepare(raw); lastOk = Date.now(); failCount = 0; showMsg('');
+    render();
+    await fetchRoutes(planes);
+    render();
+  } catch(e){
+    failCount++;
+    if (!lastOk && failCount >= 2){ demoMode = true; seedDemo(); planes = prepare(DEMO_DATA()); render(); return; }
+    showMsg('Lost the flight feed, retrying');
+  }
+}
+function clock(){ $('clock').textContent = new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}); }
+// Small drift every few minutes so nothing burns into the screen
+let drift = 0; setInterval(() => { drift = (drift+1)%4; const p = [[0,0],[6,4],[-5,6],[4,-5]][drift]; $('wrap').style.transform = `translate(${p[0]}px,${p[1]}px)`; }, 180000);
+
+// ---------- Sample data (used only when the live feed can't be reached) ----------
+let demoT = 0;
+function seedDemo(){
+  const A = (iata, city, name) => ({code: iata, city, name});
+  routes.set('ETD11', {from: A('AUH','Abu Dhabi','Zayed International Airport'), to: A('LHR','London','Heathrow Airport')});
+  routes.set('UAE2PF', {from: A('DXB','Dubai','Dubai International Airport'), to: A('MLE','Male','Velana International Airport')});
+  routes.set('ETD475', {from: A('MNL','Manila','Ninoy Aquino International'), to: A('AUH','Abu Dhabi','Zayed International Airport')});
+  routes.set('QTR1052', {from: A('DOH','Doha','Hamad International Airport'), to: A('MCT','Muscat','Muscat International Airport')});
+  routes.set('ADY327', {from: A('AUH','Abu Dhabi','Zayed International Airport'), to: A('COK','Kochi','Cochin International Airport')});
+  routes.set('BAW107', {from: A('LHR','London','Heathrow Airport'), to: A('DXB','Dubai','Dubai International Airport')});
+  routes.set('WMT7012', {from: A('AUH','Abu Dhabi','Zayed International Airport'), to: A('TBS','Tbilisi','Tbilisi International Airport')});
+}
+function DEMO_DATA(){
+  demoT += 0.01;
+  const p = (flight, t, dn, de, alt, gs, track, rate) => ({hex:flight, flight, t, lat: LAT + (dn + Math.cos(track*Math.PI/180)*demoT*20)/111, lon: LON + (de + Math.sin(track*Math.PI/180)*demoT*20)/101, alt_baro: alt, gs, track, baro_rate: rate});
+  return [p('ETD11','A35K',1.2,-2,4200,210,310,1800), p('ETD475','B789',-6,9,3100,170,300,-900), p('UAE2PF','B77W',14,6,23000,450,135,0), p('QTR1052','A320',-18,-12,34000,470,95,0), p('ADY327','A20N',8,-15,9600,290,120,2200), p('BAW107','B789',22,-20,15000,380,110,-1500), p('WMT7012','A21N',-10,-4,6500,250,330,1900)];
+}
+
+if (DEMO) seedDemo();
+clock(); setInterval(clock, 5000);
+tick(); setInterval(tick, REFRESH);
+}
+</script>
+</body>
+</html>
