@@ -333,7 +333,7 @@ function render(){
   drawChart();
   const n = shown.length;
   $('count').textContent = demoMode ? '\u2013' : n;
-  $('status').textContent = demoMode ? 'Sample sky, live feed unreachable' : `Aircraft within ${KM} km`;
+  $('status').textContent = DEMO ? 'Preview with sample flights' : demoMode ? 'Live feed reconnecting, showing sample flights' : `Aircraft within ${KM} km`;
   afterRender(hero);
 }
 function drawArc(rate){
