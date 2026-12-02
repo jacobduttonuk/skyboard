@@ -441,7 +441,7 @@ function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('
 
 // ---------- Fly with it ----------
 const FLY_OFF = q.get('fly') === '0', FLY_EVERY = 4*60000;
-let geoReady = null, land = null, lastFly = Date.now() - FLY_EVERY + 90000, flying = false;
+let geoReady = null, land = null, lastFly = Date.now() - 7*60000, flying = false;
 const loadScript = u => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = u; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
 function geoLibs(){
   if (!geoReady) geoReady = (async () => {
@@ -510,7 +510,22 @@ async function fly(){
 }
 if (!FLY_OFF){
   setTimeout(() => geoLibs().catch(() => { geoReady = null; }), 15000);
-  setInterval(() => { if (!flying && Date.now() - lastFly > FLY_EVERY) fly(); }, 15000);
+  // Only fly for an interesting route: a long-haul flight we haven't flown with recently, at most every 10 minutes
+  const flown = new Map();
+  setInterval(() => {
+    if (flying || Date.now() - lastFly < 10*60000) return;
+    for (const a of shown.slice(0, 3)){
+      const r = routes.get(cs(a)); if (!r || !isFinite(r.from.lat) || !isFinite(r.to.lat)) continue;
+      const far = (Math.abs(r.to.lat - LAT) + Math.abs(r.to.lon - LON) > Math.abs(r.from.lat - LAT) + Math.abs(r.from.lon - LON)) ? r.to : r.from;
+      const km = Math.hypot((far.lat - LAT)*111, (far.lon - LON)*111*Math.cos(LAT*Math.PI/180));
+      const key = (far.code || '') + cs(a);
+      if (km > 2500 && Date.now() - (flown.get(key) || 0) > 3*3600000){
+        flown.set(key, Date.now());
+        if (a !== shown[0]) continue;
+        fly(); break;
+      }
+    }
+  }, 20000);
   if (q.get('fly') === 'now') setTimeout(fly, 8000);
 }
 
