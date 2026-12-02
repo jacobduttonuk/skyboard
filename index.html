@@ -67,7 +67,29 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #empty{display:none;font:200 4.4vw/1.1 "Inter Tight";color:var(--dim)}
 #msg{position:absolute;right:3.6vw;bottom:1vw;font-size:.85vw;color:var(--dim);display:none}
 @media (max-aspect-ratio:4/3){#wrap{inset:auto 0;top:50%;height:56.25vw;transform:translateY(-50%)!important;padding:2.2vw 2.8vw 1.8vw}}
-@media (prefers-reduced-motion:reduce){.f.flip{animation:none}}
+
+#kidsBody{display:none}
+.kTop{font:400 1.5vw/1.2 "Inter Tight";color:var(--acc)}
+.kLine{display:flex;align-items:center;gap:1.4vw;font:200 5vw/1.15 "Inter Tight";letter-spacing:-.03em;margin-top:.6vw;white-space:nowrap;overflow:hidden}
+.kLine .flag{height:3.4vw;width:auto;border-radius:.4vw;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.kLbl{font:500 1vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim);width:4.4vw;flex:none}
+.kAir{font:300 1.4vw/1.3 "Inter Tight";color:var(--dim);margin-top:1vw}
+.kChips{display:flex;flex-wrap:wrap;gap:1vw;margin-top:2vw}
+.chip{background:rgba(255,255,255,.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);border-radius:3vw;padding:1vw 1.6vw;font:300 1.35vw/1.25 "Inter Tight";max-width:46vw}
+.chip b{color:var(--acc);font-weight:500}
+.kSpot{margin-top:2.2vw;font:500 .95vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.kSpot b{font:200 3vw/1 "Inter Tight";letter-spacing:-.02em;color:var(--acc);margin-left:1vw;vertical-align:-.6vw}
+#fly{position:fixed;inset:0;opacity:0;pointer-events:none;transition:opacity 1.6s ease;background:radial-gradient(ellipse at 58% 55%,#12233f 0%,#060a14 75%);z-index:5}
+#fly.on{opacity:1}
+#globe{position:absolute;inset:0;width:100%;height:100%}
+#flyCap{position:absolute;left:4vw;bottom:4.5vw;max-width:40vw}
+.fcA{font:500 .9vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
+.fcB{font:200 4.4vw/1.05 "Inter Tight";letter-spacing:-.03em;margin-top:.8vw;display:flex;align-items:center;gap:1.2vw;white-space:nowrap}
+.fcB .flag{height:3vw;width:auto;border-radius:.35vw;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.fcC{font:300 1.3vw/1.3 "Inter Tight";color:var(--dim);margin-top:1vw}
+#toast{position:fixed;left:50%;top:2.6vw;transform:translateX(-50%);background:rgba(0,0,0,.45);padding:.8vw 1.8vw;border-radius:3vw;font:500 .95vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .4s;z-index:9}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.f.flip{animation:none}#fly{transition:none}}
 </style>
 </head>
 <body>
@@ -82,6 +104,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   <main>
     <section>
       <div id="empty">A clear sky, for now.</div>
+      <div id="kidsBody"></div>
       <div id="heroBody">
         <div id="who"><div class="tail" id="tail"></div><div class="flaps xl" id="callsign"></div><div><div class="lbl acc" id="heroLbl">Overhead now</div><div id="airline"></div></div></div>
         <div class="route">
@@ -108,6 +131,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   </section>
   <div id="msg"></div>
 </div>
+<div id="fly"><canvas id="globe"></canvas><div id="flyCap"></div></div>
+<div id="toast"></div>
 <script>
 {
 // Settings via the address: ?lat=..&lon=..&km=20&name=Noya
@@ -125,6 +150,7 @@ const AIRLINES = {ETD:'Etihad Airways',UAE:'Emirates',FDB:'flydubai',ABY:'Air Ar
 const TYPES = {A388:'A380',A359:'A350-900',A35K:'A350-1000',A332:'A330-200',A333:'A330-300',A339:'A330-900',A319:'A319',A320:'A320',A20N:'A320neo',A321:'A321',A21N:'A321neo',BCS3:'A220-300',B77W:'777-300ER',B77L:'777-200LR',B772:'777-200',B773:'777-300',B778:'777-8',B779:'777-9',B788:'787-8',B789:'787-9',B78X:'787-10',B738:'737-800',B737:'737-700',B38M:'737 MAX 8',B39M:'737 MAX 9',B744:'747-400',B748:'747-8',B763:'767-300',B752:'757-200',E190:'E190',E195:'E195',E75L:'E175',AT76:'ATR 72',DH8D:'Dash 8',C17:'C-17',GLF6:'Gulfstream G650',GLEX:'Global Express',CL60:'Challenger',A139:'AW139',A169:'AW169',EC35:'H135',S76:'S-76'};
 
 const $ = id => document.getElementById(id);
+let flapCount = 0;
 const routes = new Map(), tried = new Map(), trails = new Map();
 let planes = [], lastOk = 0, failCount = 0, demoMode = DEMO;
 
@@ -213,7 +239,7 @@ async function fetchWeather(){
 function flaps(el, text, len){
   text = (text || '').toUpperCase().padEnd(len, ' ').slice(0, len);
   if (el.children.length !== len){ el.innerHTML=''; for (let i=0;i<len;i++){ const s=document.createElement('span'); s.className='f'; el.appendChild(s);} }
-  [...el.children].forEach((s,i)=>{ const c = text[i]===' ' ? ' ' : text[i]; if (s.textContent !== c){ s.textContent = c; s.classList.remove('flip'); void s.offsetWidth; s.style.animationDelay = (i*45)+'ms'; s.classList.add('flip'); } });
+  [...el.children].forEach((s,i)=>{ const c = text[i]===' ' ? ' ' : text[i]; if (s.textContent !== c){ s.textContent = c; s.classList.remove('flip'); void s.offsetWidth; s.style.animationDelay = (i*45)+'ms'; s.classList.add('flip'); flapCount++; } });
 }
 
 // ---------- Maths ----------
@@ -239,11 +265,11 @@ async function fetchPlanes(){
   }
   throw new Error('feed');
 }
-const apt = a => a ? {code:a.iata||a.icao||'', city:a.location||a.municipality||a.name||'', name:a.name||'', cc:(a.countryiso2||a.country_iso_name||'').toLowerCase()} : null;
+const apt = a => a ? {code:a.iata||a.icao||'', city:a.location||a.municipality||a.name||'', name:a.name||'', cc:(a.countryiso2||a.country_iso_name||'').toLowerCase(), lat:+(a.lat ?? a.latitude), lon:+(a.lon ?? a.longitude)} : null;
 async function adsbdb(c){
   const d = await getJSON(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(c)}`);
   const f = d.response && d.response.flightroute; if (!f) return null;
-  return {al: f.airline && f.airline.icao, from: apt({iata:f.origin.iata_code, location:f.origin.municipality, name:f.origin.name, country_iso_name:f.origin.country_iso_name}), to: apt({iata:f.destination.iata_code, location:f.destination.municipality, name:f.destination.name, country_iso_name:f.destination.country_iso_name})};
+  return {al: f.airline && f.airline.icao, from: apt({iata:f.origin.iata_code, location:f.origin.municipality, name:f.origin.name, country_iso_name:f.origin.country_iso_name, latitude:f.origin.latitude, longitude:f.origin.longitude}), to: apt({iata:f.destination.iata_code, location:f.destination.municipality, name:f.destination.name, country_iso_name:f.destination.country_iso_name, latitude:f.destination.latitude, longitude:f.destination.longitude})};
 }
 async function fetchRoutes(list){
   const now = Date.now();
@@ -308,6 +334,7 @@ function render(){
   const n = shown.length;
   $('count').textContent = demoMode ? '\u2013' : n;
   $('status').textContent = demoMode ? 'Sample sky, live feed unreachable' : `Aircraft within ${KM} km`;
+  afterRender(hero);
 }
 function drawArc(rate){
   // A gentle great-circle style arc; the plane sits further along when it's descending into the destination
@@ -344,6 +371,141 @@ function drawChart(){
   $('chart').innerHTML = s;
 }
 
+// ---------- Sound (made in the browser, no files) ----------
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } };
+let actx = null, soundOn = q.get('sound') ? q.get('sound') !== '0' : store('skySound') !== '0', lastHeroCs = null;
+function audio(){ try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume().catch(()=>{}); } catch(e){} return actx; }
+const quietHours = () => { const h = new Date().getHours(); return h >= 23 || h < 7; };
+function clack(n){
+  if (!soundOn || quietHours()) return; const a = audio(); if (!a || a.state !== 'running') return;
+  const now = a.currentTime, k = Math.min(n, 16);
+  for (let i=0;i<k;i++){
+    const t = now + i*0.042 + Math.random()*0.02, len = 0.028;
+    const buf = a.createBuffer(1, Math.floor(a.sampleRate*len), a.sampleRate), ch = buf.getChannelData(0);
+    for (let j=0;j<ch.length;j++) ch[j] = (Math.random()*2-1)*Math.pow(1-j/ch.length, 6);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700 + Math.random()*1500; bp.Q.value = 2.4;
+    const g = a.createGain(); g.gain.value = 0.2;
+    src.connect(bp); bp.connect(g); g.connect(a.destination); src.start(t);
+  }
+}
+function chime(){
+  if (!soundOn || quietHours()) return; const a = audio(); if (!a || a.state !== 'running') return;
+  const now = a.currentTime;
+  [[659.25,0],[987.77,0.2]].forEach(([f,dt]) => {
+    const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const g = a.createGain(); g.gain.setValueAtTime(0, now+dt); g.gain.linearRampToValueAtTime(0.11, now+dt+0.02); g.gain.exponentialRampToValueAtTime(0.0001, now+dt+1.8);
+    o.connect(g); g.connect(a.destination); o.start(now+dt); o.stop(now+dt+1.9);
+  });
+}
+
+// ---------- Kids mode ----------
+let KIDS = q.get('kids') ? q.get('kids') === '1' : store('skyKids') === '1';
+const FACTS = {ae:'The UAE has the Burj Khalifa, the tallest building in the world',sa:'Saudi Arabia has the Empty Quarter, one of the biggest sand deserts on Earth',eg:'Egypt has the pyramids of Giza, more than 4,500 years old',in:'India has the Taj Mahal, built from shining white marble',pk:'Pakistan has K2, the second highest mountain in the world',gb:'London has the Underground, the oldest metro in the world',us:'The USA has the Grand Canyon, about two Burj Khalifas deep',qa:'Qatar hosted the football World Cup in 2022',om:'Oman has sea turtles that lay their eggs on its beaches',bh:'Bahrain is made of more than 30 islands',kw:'Kuwait has towers that look like giant spotted balls',jo:'Jordan has Petra, a whole city carved into pink rock',lb:'Lebanon has cedar trees that live for thousands of years',tr:'Istanbul in Turkey sits on two continents, Europe and Asia',fr:'France has the Eiffel Tower, which grows a little taller in summer',de:'Germany has more than 20,000 castles',it:'Italy is where pizza comes from',es:'Spain has a festival where people throw tomatoes at each other',ch:'Switzerland makes lots of chocolate and has the snowy Alps',nl:'The Netherlands has more bikes than people',ru:'Russia is the biggest country in the world',cn:'China has the Great Wall, thousands of kilometres long',jp:'Japan has bullet trains that go over 300 km/h',th:'Thailand loves elephants, its national animal',sg:'Singapore airport has a giant indoor waterfall',my:'Malaysia has the Petronas Towers, two skyscrapers joined by a bridge',id:'Indonesia has Komodo dragons, the biggest lizards in the world',ph:'The Philippines is made of more than 7,000 islands',lk:'Sri Lanka has wild elephants and leopards',np:'Nepal has Mount Everest, the highest mountain in the world',bd:'Bangladesh has Bengal tigers living in its mangrove forests',ke:'Kenya has lions, giraffes and zebras on its savannah',et:'Ethiopia is where coffee was first discovered',za:'South Africa has penguins living on its beaches',ma:'Morocco has the Sahara desert and colourful markets',am:'Armenia has some of the oldest churches in the world',ge:'Georgia has the Caucasus mountains, higher than the Alps',az:'Azerbaijan is called the Land of Fire',uz:'Uzbekistan has ancient cities on the old Silk Road',kz:'Kazakhstan is where rockets launch into space',au:'Australia has kangaroos and koalas',ca:'Canada has more lakes than the rest of the world put together',gr:'Greece is where the Olympic Games began',cy:'Cyprus is an island with sea caves and turtles',mv:'The Maldives is made of more than 1,000 coral islands',kr:'South Korea has more than 3,000 islands',ir:'Iran has some of the oldest cities in the world',iq:'Iraq is where some of the first writing was invented',ie:'Ireland is called the Emerald Isle because it is so green',hk:'Hong Kong has more skyscrapers than any other city',af:'Afghanistan has snowy mountains that are home to snow leopards',ug:'Uganda has mountain gorillas living in its forests',tz:'Tanzania has Kilimanjaro, the highest mountain in Africa',ng:'Nigeria has more people than any other country in Africa'};
+function spotted(){
+  try { const day = new Date().toDateString(); let o = JSON.parse(store('skySpot') || '{}'); if (o.day !== day) o = {day, list:[]};
+    for (const a of shown){ const c = cs(a); if (c && !o.list.includes(c)) o.list.push(c); }
+    if (o.list.length > 3000) o.list = o.list.slice(-3000); store('skySpot', JSON.stringify(o)); return o.list.length; } catch(e){ return shown.length; }
+}
+function kidsHTML(hero, count){
+  if (!hero) return `<div class="kTop">No planes nearby right now</div><div class="kLine">Keep watching the sky</div><div class="kSpot">Planes spotted today<b>${count}</b></div>`;
+  const r = routes.get(cs(hero)), c = cs(hero), al = airline(c);
+  const m = typeof hero.alt_baro === 'number' ? hero.alt_baro*0.3048 : 0, burj = m/828, kmh = (hero.gs||0)*1.852, cheetah = kmh/110;
+  const chips = [];
+  chips.push(burj >= 1 ? `As high as <b>${burj >= 10 ? Math.round(burj) : burj.toFixed(1)}</b> Burj Khalifas stacked up` : `Lower than the Burj Khalifa, <b>nearly landing</b>`);
+  if (cheetah >= 1.5) chips.push(`<b>${Math.round(cheetah)} times</b> faster than a cheetah`);
+  const far = r.to.cc && r.to.cc !== 'ae' ? r.to : r.from;
+  if (FACTS[far.cc]) chips.push(FACTS[far.cc]);
+  return `<div class="kTop">That plane is flying</div>
+    <div class="kLine"><span class="kLbl">from</span>${flagImg(r.from.cc)}<span>${esc(r.from.city)}</span></div>
+    <div class="kLine"><span class="kLbl">to</span>${flagImg(r.to.cc)}<span>${esc(r.to.city)}</span></div>
+    <div class="kAir">${al ? 'It is ' + (/^[aeiou]/i.test(al) ? 'an ' : 'a ') + esc(al) + ' plane' : ''}${typeName(hero.t) ? ', an ' + esc(typeName(hero.t)) : ''}</div>
+    <div class="kChips">${chips.map(x => `<div class="chip">${x}</div>`).join('')}</div>
+    <div class="kSpot">Planes spotted today<b>${count}</b></div>`;
+}
+function afterRender(hero){
+  const count = spotted();
+  const boardSec = $('board').closest('section');
+  if (KIDS){
+    $('heroBody').style.display = 'none'; $('empty').style.display = 'none'; boardSec.style.visibility = 'hidden';
+    $('kidsBody').style.display = 'block'; $('kidsBody').innerHTML = kidsHTML(hero, count);
+  } else { $('kidsBody').style.display = 'none'; boardSec.style.visibility = ''; }
+  const hc = hero ? cs(hero) : null;
+  if (hc && lastHeroCs && hc !== lastHeroCs) chime(); else if (flapCount) clack(flapCount);
+  lastHeroCs = hc || lastHeroCs; flapCount = 0;
+}
+let toastT = 0;
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200); }
+
+// ---------- Fly with it ----------
+const FLY_OFF = q.get('fly') === '0', FLY_EVERY = 4*60000;
+let geoReady = null, land = null, lastFly = Date.now() - FLY_EVERY + 90000, flying = false;
+const loadScript = u => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = u; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+function geoLibs(){
+  if (!geoReady) geoReady = (async () => {
+    await loadScript('https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js');
+    const w = await (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json')).json();
+    land = topojson.feature(w, w.objects.land);
+  })();
+  return geoReady;
+}
+async function fly(){
+  const hero = shown[0]; if (flying || !hero) return;
+  const r = routes.get(cs(hero)); if (!r || !isFinite(r.from.lat) || !isFinite(r.to.lat)) return;
+  try { await geoLibs(); } catch(e){ geoReady = null; return; }
+  flying = true; lastFly = Date.now();
+  const home = [LON, LAT], A = [r.from.lon, r.from.lat], B = [r.to.lon, r.to.lat];
+  const kmOf = (p1, p2) => d3.geoDistance(p1, p2)*6371;
+  const outbound = kmOf(home, B) > kmOf(home, A);
+  const start = outbound ? home : A, end = outbound ? B : home, far = outbound ? r.to : r.from;
+  const km = Math.round(kmOf(start, end)), hrs = km/820 + 0.4;
+  const interp = d3.geoInterpolate(start, end), span = d3.geoDistance(start, end);
+  const cv2 = $('globe'), g = cv2.getContext('2d'), dpr = devicePixelRatio || 1;
+  const W = cv2.width = innerWidth*dpr, H = cv2.height = innerHeight*dpr;
+  const proj = d3.geoOrthographic().translate([W*0.6, H*0.5]).clipAngle(90), path = d3.geoPath(proj, g), grat = d3.geoGraticule10();
+  const c = cs(hero), al = airline(c);
+  $('flyCap').innerHTML = `<div class="fcA">${esc(al ? al + '  ' + c : c)}</div><div class="fcB">${outbound ? 'To' : 'From'} ${flagImg(far.cc)}<span>${esc(far.city)}</span></div><div class="fcC">${fmt(km)} km, about ${hrs < 1.5 ? Math.round(hrs*60) + ' minutes' : (Math.round(hrs*2)/2) + ' hours'} in the air</div>`;
+  $('fly').classList.add('on'); chime();
+  const D = 22000, t0 = performance.now(), base = Math.min(W, H)*0.46, zoomOut = 1 + Math.min(1.8, span*2);
+  const route = {type:'LineString', coordinates: d3.range(0, 1.0001, 0.01).map(interp)};
+  const PL = new Path2D(PLANE);
+  function frame(now){
+    const t = Math.min(1, (now - t0)/D);
+    const p = t < 0.1 ? 0 : t > 0.85 ? 1 : d3.easeCubicInOut((t - 0.1)/0.75);
+    const cpos = interp(p), z = 1 + (zoomOut - 1)*Math.sin(Math.PI*p);
+    proj.rotate([-cpos[0], -cpos[1]*0.85]).scale(base*2.6/z);
+    g.clearRect(0, 0, W, H);
+    g.beginPath(); path({type:'Sphere'}); g.fillStyle = 'rgba(22,38,68,.92)'; g.fill(); g.strokeStyle = 'rgba(244,239,228,.12)'; g.lineWidth = dpr; g.stroke();
+    g.beginPath(); path(grat); g.strokeStyle = 'rgba(244,239,228,.05)'; g.lineWidth = dpr; g.stroke();
+    g.beginPath(); path(land); g.fillStyle = 'rgba(244,239,228,.12)'; g.fill(); g.strokeStyle = 'rgba(244,239,228,.3)'; g.lineWidth = 0.7*dpr; g.stroke();
+    g.beginPath(); path(route); g.setLineDash([3*dpr, 6*dpr]); g.strokeStyle = 'rgba(244,239,228,.45)'; g.lineWidth = 1.2*dpr; g.stroke(); g.setLineDash([]);
+    if (p > 0){ g.beginPath(); path({type:'LineString', coordinates: d3.range(0, p + 0.0001, Math.max(p/80, 0.002)).map(interp).concat([cpos])}); g.strokeStyle = '#e9c98b'; g.lineWidth = 2.4*dpr; g.stroke(); }
+    for (const pt of [start, end]){ const xy = proj(pt); if (xy && d3.geoDistance(pt, [-proj.rotate()[0], -proj.rotate()[1]]) < 1.57){ g.beginPath(); g.arc(xy[0], xy[1], 4*dpr, 0, 6.283); g.fillStyle = '#f4efe4'; g.fill(); } }
+    const hxy = proj(home);
+    if (hxy && d3.geoDistance(home, [-proj.rotate()[0], -proj.rotate()[1]]) < 1.5){ g.font = `500 ${14*dpr}px "Inter Tight", sans-serif`; g.fillStyle = 'rgba(244,239,228,.8)'; g.fillText('Home', hxy[0] + 10*dpr, hxy[1] - 10*dpr); }
+    const pa = proj(interp(Math.max(0, p - 0.01))), pb = proj(interp(Math.min(1, p + 0.01))), pp = proj(cpos);
+    if (pp){ const ang = pa && pb ? Math.atan2(pb[0] - pa[0], -(pb[1] - pa[1])) : 0; g.save(); g.translate(pp[0], pp[1]); g.rotate(ang); g.scale(2.8*dpr, 2.8*dpr); g.fillStyle = '#e9c98b'; g.fill(PL); g.restore(); }
+    if (t < 1) requestAnimationFrame(frame);
+    else setTimeout(() => { $('fly').classList.remove('on'); setTimeout(() => { flying = false; }, 1700); }, 2500);
+  }
+  requestAnimationFrame(frame);
+}
+if (!FLY_OFF){
+  setTimeout(() => geoLibs().catch(() => { geoReady = null; }), 15000);
+  setInterval(() => { if (!flying && Date.now() - lastFly > FLY_EVERY) fly(); }, 15000);
+  if (q.get('fly') === 'now') setTimeout(fly, 8000);
+}
+
+// ---------- Remote control: OK = kids mode, Up = sound, Right = fly ----------
+addEventListener('pointerdown', audio);
+addEventListener('keydown', e => {
+  audio(); const k = e.key;
+  if (k === 'Enter' || k === ' ' || k === 'k' || k === 'K'){ KIDS = !KIDS; store('skyKids', KIDS ? '1' : '0'); toast(KIDS ? 'Kids mode on' : 'Kids mode off'); render(); e.preventDefault(); }
+  else if (k === 'ArrowUp' || k === 's' || k === 'S'){ soundOn = !soundOn; store('skySound', soundOn ? '1' : '0'); toast(soundOn ? 'Sound on' : 'Sound off'); chime(); e.preventDefault(); }
+  else if (k === 'ArrowRight' || k === 'f' || k === 'F'){ lastFly = 0; fly(); e.preventDefault(); }
+});
+
 // ---------- Loop ----------
 function prepare(raw){
   const list = raw.filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
@@ -377,7 +539,8 @@ let drift = 0; setInterval(() => { drift = (drift+1)%4; const p = [[0,0],[6,4],[
 // ---------- Sample sky, only when the live feed can't be reached ----------
 let demoT = 0;
 function seedDemo(){
-  const A = (c, city, name) => ({code:c, city, name});
+  const AP = {AUH:[54.651,24.433,'ae'],LHR:[-0.461,51.47,'gb'],DXB:[55.364,25.253,'ae'],MLE:[73.529,4.192,'mv'],MNL:[121.02,14.509,'ph'],DOH:[51.608,25.273,'qa'],MCT:[58.284,23.593,'om'],COK:[76.391,10.152,'in'],TBS:[44.954,41.669,'ge']};
+  const A = (c, city, name) => ({code:c, city, name, lon:AP[c][0], lat:AP[c][1], cc:AP[c][2]});
   routes.set('ETD11', {from:A('AUH','Abu Dhabi','Zayed International Airport'), to:A('LHR','London','Heathrow Airport')});
   routes.set('UAE2PF', {from:A('DXB','Dubai','Dubai International Airport'), to:A('MLE','Malé','Velana International Airport')});
   routes.set('ETD475', {from:A('MNL','Manila','Ninoy Aquino International'), to:A('AUH','Abu Dhabi','Zayed International Airport')});
