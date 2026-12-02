@@ -491,7 +491,6 @@ async function fly(){
     g.beginPath(); path({type:'Sphere'}); g.fillStyle = ocean; g.fill();
     g.beginPath(); path(grat); g.strokeStyle = 'rgba(244,239,228,.05)'; g.lineWidth = dpr; g.stroke();
     g.beginPath(); path(land); g.fillStyle = 'rgba(214,200,170,.20)'; g.fill(); g.strokeStyle = 'rgba(244,239,228,.35)'; g.lineWidth = 0.7*dpr; g.stroke();
-    for (const n of night){ g.beginPath(); path(n); g.fillStyle = 'rgba(3,7,18,.16)'; g.fill(); }
     const rim = g.createRadialGradient(cx0, cy0, rad*0.82, cx0, cy0, rad);
     rim.addColorStop(0, 'rgba(160,200,255,0)'); rim.addColorStop(1, 'rgba(160,200,255,.18)');
     g.beginPath(); path({type:'Sphere'}); g.fillStyle = rim; g.fill();
