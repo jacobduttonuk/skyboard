@@ -59,6 +59,7 @@ td.city{font:300 1.4vw/1 "Inter Tight";max-width:13vw;overflow:hidden;text-overf
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #empty{display:none;font:200 4.4vw/1.1 "Inter Tight";color:var(--dim)}
 #msg{position:absolute;right:3.6vw;bottom:1vw;font-size:.85vw;color:var(--dim);display:none}
+@media (max-aspect-ratio:4/3){#wrap{inset:auto 0;top:50%;height:56.25vw;transform:translateY(-50%)!important;padding:2.2vw 2.8vw 1.8vw}}
 @media (prefers-reduced-motion:reduce){.f.flip{animation:none}}
 </style>
 </head>
@@ -177,7 +178,7 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>
 
 // ---------- Data ----------
 async function getJSON(url, opts){
-  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 9000);
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 15000);
   try { const r = await fetch(url, {...opts, signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
   finally { clearTimeout(t); }
 }
@@ -298,13 +299,15 @@ function prepare(raw){
 function showMsg(t){ const m = $('msg'); m.textContent = t; m.style.display = t ? 'block' : 'none'; }
 async function tick(){
   paintSky();
-  if (demoMode){ planes = prepare(DEMO_DATA()); render(); return; }
+  if (DEMO){ planes = prepare(DEMO_DATA()); render(); return; }
   try {
-    planes = prepare(await fetchPlanes()); lastOk = Date.now(); failCount = 0; showMsg('');
+    const raw = await fetchPlanes();
+    if (demoMode){ demoMode = false; routes.clear(); tried.clear(); trails.clear(); }
+    planes = prepare(raw); lastOk = Date.now(); failCount = 0; showMsg('');
     render(); await fetchRoutes(planes); render();
   } catch(e){
     failCount++;
-    if (!lastOk && failCount >= 2){ demoMode = true; seedDemo(); planes = prepare(DEMO_DATA()); render(); return; }
+    if (!lastOk && failCount >= 3){ if (!demoMode){ demoMode = true; seedDemo(); } planes = prepare(DEMO_DATA()); render(); return; }
     showMsg('Reconnecting');
   }
 }
