@@ -360,7 +360,7 @@ function drawChart(){
       s += `<line x1="${(tr[i-1].e*sc).toFixed(1)}" y1="${(-tr[i-1].n*sc).toFixed(1)}" x2="${(tr[i].e*sc).toFixed(1)}" y2="${(-tr[i].n*sc).toFixed(1)}" stroke="${hero?'#e9c98b':'#f4efe4'}" stroke-opacity="${o.toFixed(2)}" stroke-width="${hero?1:.6}" stroke-linecap="round"/>`;
     }
   }
-  s += `<circle r="1.6" fill="#f4efe4"/><circle r="4.5" fill="none" stroke="rgba(244,239,228,.35)" stroke-width=".3"/><text y="10" fill="rgba(244,239,228,.6)" font-size="3.8" text-anchor="middle" font-family="Inter Tight">Home</text>`;
+  s += `<circle r="1.6" fill="#f4efe4"/><circle r="4.5" fill="none" stroke="rgba(244,239,228,.35)" stroke-width=".3"/><text y="10" fill="rgba(244,239,228,.6)" font-size="3.8" text-anchor="middle" font-family="Inter Tight">Abu Dhabi</text>`;
   [...shown].reverse().forEach(a => {
     const x = a._g.east*sc, y = -a._g.north*sc, hero = a === shown[0];
     if (Math.hypot(x,y) > 98) return;
@@ -470,22 +470,38 @@ async function fly(){
   const D = 22000, t0 = performance.now(), base = Math.min(W, H)*0.46, zoomOut = 1 + Math.min(1.8, span*2);
   const route = {type:'LineString', coordinates: d3.range(0, 1.0001, 0.01).map(interp)};
   const PL = new Path2D(PLANE);
+  const nowD = new Date(), doy = (nowD - Date.UTC(nowD.getUTCFullYear(),0,0))/864e5;
+  const decl = -23.44*Math.cos(2*Math.PI/365*(doy+10));
+  const subLon = -15*(nowD.getUTCHours() + nowD.getUTCMinutes()/60 - 12), anti = [subLon + 180, -decl];
+  const night = [90, 87, 84, 81].map(rr => d3.geoCircle().center(anti).radius(rr)());
+  const sky = Array.from({length:260}, () => [Math.random()*W, Math.random()*H, Math.random()*1.3*dpr + 0.3*dpr, Math.random()*0.55 + 0.1]);
   function frame(now){
     const t = Math.min(1, (now - t0)/D);
     const p = t < 0.1 ? 0 : t > 0.85 ? 1 : d3.easeCubicInOut((t - 0.1)/0.75);
     const cpos = interp(p), z = 1 + (zoomOut - 1)*Math.sin(Math.PI*p);
     proj.rotate([-cpos[0], -cpos[1]*0.85]).scale(base*2.6/z);
     g.clearRect(0, 0, W, H);
-    g.beginPath(); path({type:'Sphere'}); g.fillStyle = 'rgba(22,38,68,.92)'; g.fill(); g.strokeStyle = 'rgba(244,239,228,.12)'; g.lineWidth = dpr; g.stroke();
+    for (const st of sky){ g.fillStyle = `rgba(244,239,228,${st[3]})`; g.fillRect(st[0], st[1], st[2], st[2]); }
+    const rad = proj.scale(), cx0 = proj.translate()[0], cy0 = proj.translate()[1];
+    const halo = g.createRadialGradient(cx0, cy0, rad*0.96, cx0, cy0, rad*1.16);
+    halo.addColorStop(0, 'rgba(120,170,255,.38)'); halo.addColorStop(0.35, 'rgba(90,140,230,.12)'); halo.addColorStop(1, 'rgba(90,140,230,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(cx0, cy0, rad*1.16, 0, 6.283); g.fill();
+    const ocean = g.createRadialGradient(cx0 - rad*0.35, cy0 - rad*0.35, rad*0.1, cx0, cy0, rad);
+    ocean.addColorStop(0, '#2a4a7a'); ocean.addColorStop(1, '#0f1d38');
+    g.beginPath(); path({type:'Sphere'}); g.fillStyle = ocean; g.fill();
     g.beginPath(); path(grat); g.strokeStyle = 'rgba(244,239,228,.05)'; g.lineWidth = dpr; g.stroke();
-    g.beginPath(); path(land); g.fillStyle = 'rgba(244,239,228,.12)'; g.fill(); g.strokeStyle = 'rgba(244,239,228,.3)'; g.lineWidth = 0.7*dpr; g.stroke();
+    g.beginPath(); path(land); g.fillStyle = 'rgba(214,200,170,.20)'; g.fill(); g.strokeStyle = 'rgba(244,239,228,.35)'; g.lineWidth = 0.7*dpr; g.stroke();
+    for (const n of night){ g.beginPath(); path(n); g.fillStyle = 'rgba(3,7,18,.16)'; g.fill(); }
+    const rim = g.createRadialGradient(cx0, cy0, rad*0.82, cx0, cy0, rad);
+    rim.addColorStop(0, 'rgba(160,200,255,0)'); rim.addColorStop(1, 'rgba(160,200,255,.18)');
+    g.beginPath(); path({type:'Sphere'}); g.fillStyle = rim; g.fill();
     g.beginPath(); path(route); g.setLineDash([3*dpr, 6*dpr]); g.strokeStyle = 'rgba(244,239,228,.45)'; g.lineWidth = 1.2*dpr; g.stroke(); g.setLineDash([]);
-    if (p > 0){ g.beginPath(); path({type:'LineString', coordinates: d3.range(0, p + 0.0001, Math.max(p/80, 0.002)).map(interp).concat([cpos])}); g.strokeStyle = '#e9c98b'; g.lineWidth = 2.4*dpr; g.stroke(); }
+    if (p > 0){ g.beginPath(); path({type:'LineString', coordinates: d3.range(0, p + 0.0001, Math.max(p/80, 0.002)).map(interp).concat([cpos])}); g.shadowColor = 'rgba(233,201,139,.9)'; g.shadowBlur = 14*dpr; g.strokeStyle = '#e9c98b'; g.lineWidth = 2.4*dpr; g.stroke(); g.shadowBlur = 0; }
     for (const pt of [start, end]){ const xy = proj(pt); if (xy && d3.geoDistance(pt, [-proj.rotate()[0], -proj.rotate()[1]]) < 1.57){ g.beginPath(); g.arc(xy[0], xy[1], 4*dpr, 0, 6.283); g.fillStyle = '#f4efe4'; g.fill(); } }
     const hxy = proj(home);
-    if (hxy && d3.geoDistance(home, [-proj.rotate()[0], -proj.rotate()[1]]) < 1.5){ g.font = `500 ${14*dpr}px "Inter Tight", sans-serif`; g.fillStyle = 'rgba(244,239,228,.8)'; g.fillText('Home', hxy[0] + 10*dpr, hxy[1] - 10*dpr); }
+    if (hxy && d3.geoDistance(home, [-proj.rotate()[0], -proj.rotate()[1]]) < 1.5){ g.font = `500 ${14*dpr}px "Inter Tight", sans-serif`; g.fillStyle = 'rgba(244,239,228,.8)'; g.fillText('Abu Dhabi', hxy[0] + 10*dpr, hxy[1] - 10*dpr); }
     const pa = proj(interp(Math.max(0, p - 0.01))), pb = proj(interp(Math.min(1, p + 0.01))), pp = proj(cpos);
-    if (pp){ const ang = pa && pb ? Math.atan2(pb[0] - pa[0], -(pb[1] - pa[1])) : 0; g.save(); g.translate(pp[0], pp[1]); g.rotate(ang); g.scale(2.8*dpr, 2.8*dpr); g.fillStyle = '#e9c98b'; g.fill(PL); g.restore(); }
+    if (pp){ const ang = pa && pb ? Math.atan2(pb[0] - pa[0], -(pb[1] - pa[1])) : 0; g.save(); g.translate(pp[0], pp[1]); g.rotate(ang); g.scale(2.8*dpr, 2.8*dpr); g.shadowColor = 'rgba(233,201,139,.9)'; g.shadowBlur = 18*dpr; g.fillStyle = '#f3d89e'; g.fill(PL); g.shadowBlur = 0; g.restore(); }
     if (t < 1) requestAnimationFrame(frame);
     else setTimeout(() => { $('fly').classList.remove('on'); setTimeout(() => { flying = false; }, 1700); }, 2500);
   }
