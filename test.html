@@ -539,7 +539,8 @@ let drift = 0; setInterval(() => { drift = (drift+1)%4; const p = [[0,0],[6,4],[
 // ---------- Sample sky, only when the live feed can't be reached ----------
 let demoT = 0;
 function seedDemo(){
-  const A = (c, city, name) => ({code:c, city, name});
+  const AP = {AUH:[54.651,24.433,'ae'],LHR:[-0.461,51.47,'gb'],DXB:[55.364,25.253,'ae'],MLE:[73.529,4.192,'mv'],MNL:[121.02,14.509,'ph'],DOH:[51.608,25.273,'qa'],MCT:[58.284,23.593,'om'],COK:[76.391,10.152,'in'],TBS:[44.954,41.669,'ge']};
+  const A = (c, city, name) => ({code:c, city, name, lon:AP[c][0], lat:AP[c][1], cc:AP[c][2]});
   routes.set('ETD11', {from:A('AUH','Abu Dhabi','Zayed International Airport'), to:A('LHR','London','Heathrow Airport')});
   routes.set('UAE2PF', {from:A('DXB','Dubai','Dubai International Airport'), to:A('MLE','Malé','Velana International Airport')});
   routes.set('ETD475', {from:A('MNL','Manila','Ninoy Aquino International'), to:A('AUH','Abu Dhabi','Zayed International Airport')});
