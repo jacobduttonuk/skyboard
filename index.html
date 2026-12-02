@@ -107,7 +107,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 const q = new URLSearchParams(location.search);
 const LAT = parseFloat(q.get('lat')) || 24.488;
 const LON = parseFloat(q.get('lon')) || 54.608;
-const KM = Math.min(Math.max(parseFloat(q.get('km')) || 20, 5), 150);
+const KM = Math.min(Math.max(parseFloat(q.get('km')) || 35, 5), 150);
 const NAME = q.get('name') || 'Yas Island';
 const SHOW_GROUND = q.get('ground') === '1';
 const DEMO = q.get('demo') === '1';
