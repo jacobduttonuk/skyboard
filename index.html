@@ -26,7 +26,8 @@ header{display:flex;align-items:baseline;justify-content:space-between}
 .count{display:flex;align-items:baseline;gap:1vw}
 #count{font:200 3.4vw/1 "Inter Tight";letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--acc)}
 #clock{font:200 3.4vw/1 "Inter Tight";font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-#status{font:500 .82vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#status,#wx{font:500 .82vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#wx{margin-top:.7vw}
 main{display:grid;grid-template-columns:1.6fr 1fr;gap:3vw;min-height:0;align-items:center}
 .lbl{font:500 .82vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .lbl.acc{color:var(--acc)}
@@ -70,7 +71,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="wrap">
   <header>
     <div class="count"><span id="count">&ndash;</span><span id="status">Listening for aircraft</span></div>
-    <div id="clock">--:--</div>
+    <div style="text-align:right"><div id="clock">--:--</div><div id="wx"></div></div>
   </header>
   <main>
     <section>
@@ -136,7 +137,8 @@ const SKY = { // top, middle, horizon
   dusk:[[14,18,44],[70,52,88],[214,136,98]],
   day:[[18,52,92],[44,92,138],[120,160,190]]
 };
-let nightness = 1;
+let nightness = 1, starVis = 1;
+let wx = {cloud:0, haze:0, rain:0};
 function paintSky(){
   const e = sunElevation(new Date());
   let s;
@@ -144,6 +146,13 @@ function paintSky(){
   else if (e < 0){ const t=(e+8)/8; s = SKY.night.map((c,i)=>mix(c,SKY.dusk[i],t)); nightness = 1-t*0.8; }
   else if (e < 12){ const t=e/12; s = SKY.dusk.map((c,i)=>mix(c,SKY.day[i],t)); nightness = 0.2*(1-t); }
   else { s = SKY.day; nightness = 0; }
+  const day = 1 - nightness;
+  const grey = [mix([14,16,22],[96,106,118],day), mix([20,22,28],[132,140,150],day), mix([28,30,36],[160,166,172],day)];
+  const sand = [mix([30,26,22],[150,128,98],day), mix([44,36,28],[184,158,118],day), mix([60,48,36],[214,186,138],day)];
+  s = s.map((c,i) => mix(c, grey[i], wx.cloud*0.55));
+  s = s.map((c,i) => mix(c, sand[i], wx.haze*(0.25+0.2*i)));
+  if (wx.rain) s = s.map(c => mix(c, [0,0,0], 0.25*wx.rain));
+  starVis = nightness*(1-wx.cloud*0.9)*(1-wx.haze*0.6);
   $('sky').style.background = `linear-gradient(180deg,${rgb(s[0])} 0%,${rgb(s[1])} 62%,${rgb(s[2])} 100%)`;
 }
 // Stars
@@ -151,13 +160,48 @@ const cv = $('stars'), cx = cv.getContext('2d'); let stars = [];
 function sizeStars(){ cv.width = innerWidth*devicePixelRatio; cv.height = innerHeight*devicePixelRatio; stars = Array.from({length:220},()=>({x:Math.random(),y:Math.random()*0.75,r:Math.random()*1.2+0.2,p:Math.random()*6.28,s:0.3+Math.random()})); }
 function drawStars(t){
   cx.clearRect(0,0,cv.width,cv.height);
-  if (nightness > 0.02) for (const s of stars){
-    const a = nightness*(0.35+0.35*Math.sin(t/1600*s.s+s.p))*(1-s.y);
+  if (starVis > 0.02) for (const s of stars){
+    const a = starVis*(0.35+0.35*Math.sin(t/1600*s.s+s.p))*(1-s.y);
     cx.fillStyle = `rgba(244,239,228,${a.toFixed(3)})`; cx.beginPath(); cx.arc(s.x*cv.width,s.y*cv.height,s.r*devicePixelRatio,0,6.283); cx.fill();
+  }
+  if (wx.rain > 0){
+    const H = cv.height, W = cv.width, len = 18*devicePixelRatio;
+    cx.strokeStyle = `rgba(220,228,240,${(0.10+0.12*wx.rain).toFixed(3)})`; cx.lineWidth = devicePixelRatio;
+    cx.beginPath();
+    for (let i=0;i<Math.round(90+110*wx.rain);i++){
+      const sx = stars[i % stars.length].x, sp = 0.6 + (i%7)*0.08;
+      const y = ((t*sp*0.0006 + i*0.137) % 1)*(H+len) - len, x = ((sx + i*0.0731) % 1)*W - y*0.08;
+      cx.moveTo(x, y); cx.lineTo(x - len*0.08, y + len);
+    }
+    cx.stroke();
   }
   requestAnimationFrame(drawStars);
 }
 addEventListener('resize', sizeStars);
+
+// ---------- Weather (Open-Meteo, no key needed) ----------
+const WXT = q.get('wx');
+async function fetchWeather(){
+  try {
+    const w = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,cloud_cover,precipitation,weather_code,visibility&timezone=auto`);
+    const c = w.current || {};
+    let dust = 0;
+    try { const a = await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=dust,aerosol_optical_depth`); const ac = a.current || {}; dust = Math.max((ac.dust||0)/300, ((ac.aerosol_optical_depth||0)-0.3)/0.9, 0); } catch(e){}
+    const code = c.weather_code || 0, vis = typeof c.visibility === 'number' ? c.visibility : 24000, rainMm = c.precipitation || 0;
+    const cloud = Math.min(1, (c.cloud_cover||0)/100);
+    let haze = Math.max(0, Math.min(1, Math.max((10000-vis)/8000, dust)));
+    if (code === 45 || code === 48) haze = Math.max(haze, 0.8);
+    const wet = rainMm > 0.05 || (code>=51 && code<=67) || (code>=80 && code<=99);
+    const rain = wet ? Math.min(1, 0.4 + rainMm/4) : 0;
+    const label = wet ? (code>=95 ? 'Thunderstorms' : 'Rain') : (code===45||code===48) ? 'Fog' : haze > 0.35 ? (dust > 0.5 ? 'Dusty' : 'Hazy') : cloud > 0.75 ? 'Overcast' : cloud > 0.35 ? 'Some cloud' : 'Clear';
+    wx = {cloud, haze, rain, label, temp: c.temperature_2m};
+  } catch(e){}
+  if (WXT === 'rain') wx = {...wx, rain:0.8, cloud:0.9, label:'Rain'};
+  if (WXT === 'haze') wx = {...wx, haze:0.8, cloud:0.1, label:'Hazy'};
+  if (WXT === 'cloud') wx = {...wx, cloud:0.9, haze:0, rain:0, label:'Overcast'};
+  $('wx').textContent = (wx.temp != null ? Math.round(wx.temp) + '\u00b0  \u00b7  ' : '') + (wx.label || '');
+  paintSky();
+}
 
 // ---------- Split-flap ----------
 function flaps(el, text, len){
@@ -334,6 +378,7 @@ function DEMO_DATA(){
 if (DEMO) seedDemo();
 sizeStars(); requestAnimationFrame(drawStars);
 paintSky(); clock(); setInterval(clock, 5000);
+fetchWeather(); setInterval(fetchWeather, 600000);
 tick(); setInterval(tick, REFRESH);
 }
 </script>
