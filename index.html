@@ -23,10 +23,10 @@ body{font-family:"Inter Tight",system-ui,sans-serif;font-size:1.05vw;-webkit-fon
 #grain{position:fixed;inset:0;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 #wrap{position:absolute;inset:0;padding:2.8vw 3.6vw 2.4vw;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vw;transition:transform 6s ease}
 header{display:flex;align-items:baseline;justify-content:space-between}
-.place{font:400 1.25vw/1 "Inter Tight";letter-spacing:.02em;color:var(--dim)}
-.place b{font-weight:500;color:var(--ink)}
+.count{display:flex;align-items:baseline;gap:1vw}
+#count{font:200 3.4vw/1 "Inter Tight";letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--acc)}
 #clock{font:200 3.4vw/1 "Inter Tight";font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-#status{font-size:.95vw;color:var(--dim);margin-top:.5vw}
+#status{font:500 .82vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 main{display:grid;grid-template-columns:1.6fr 1fr;gap:3vw;min-height:0;align-items:center}
 .lbl{font:500 .82vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .lbl.acc{color:var(--acc)}
@@ -68,7 +68,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="grain"></div>
 <div id="wrap">
   <header>
-    <div><div class="place">Above <b id="place">Yas Island</b></div><div id="status">Listening for aircraft</div></div>
+    <div class="count"><span id="count">&ndash;</span><span id="status">Listening for aircraft</span></div>
     <div id="clock">--:--</div>
   </header>
   <main>
@@ -112,7 +112,6 @@ const SHOW_GROUND = q.get('ground') === '1';
 const DEMO = q.get('demo') === '1';
 const REFRESH = 10000, ROWS = 4;
 const FEED = 'https://skyboard-feed.solitary-field-0a83.workers.dev';
-document.getElementById('place').textContent = NAME;
 
 const AIRLINES = {ETD:'Etihad Airways',UAE:'Emirates',FDB:'flydubai',ABY:'Air Arabia',ADY:'Air Arabia Abu Dhabi',WMT:'Wizz Air Abu Dhabi',QTR:'Qatar Airways',SVA:'Saudia',FAD:'flyadeal',KNE:'flynas',GFA:'Gulf Air',OMA:'Oman Air',OMS:'SalamAir',KAC:'Kuwait Airways',JZR:'Jazeera Airways',RJA:'Royal Jordanian',MEA:'Middle East Airlines',MSR:'EgyptAir',RAM:'Royal Air Maroc',THY:'Turkish Airlines',PGT:'Pegasus',BAW:'British Airways',VIR:'Virgin Atlantic',EZY:'easyJet',DLH:'Lufthansa',AFR:'Air France',KLM:'KLM',SWR:'Swiss',AUA:'Austrian',ITY:'ITA Airways',IBE:'Iberia',AFL:'Aeroflot',SIA:'Singapore Airlines',CPA:'Cathay Pacific',QFA:'Qantas',ANZ:'Air New Zealand',THA:'Thai Airways',MAS:'Malaysia Airlines',GIA:'Garuda Indonesia',PAL:'Philippine Airlines',CEB:'Cebu Pacific',AIC:'Air India',AXB:'Air India Express',IGO:'IndiGo',SEJ:'SpiceJet',AKJ:'Akasa Air',PIA:'PIA',ALK:'SriLankan',BBC:'Biman Bangladesh',RNA:'Nepal Airlines',ETH:'Ethiopian',KQA:'Kenya Airways',SAA:'South African',CCA:'Air China',CES:'China Eastern',CSN:'China Southern',KAL:'Korean Air',JAL:'Japan Airlines',ANA:'ANA',AAL:'American Airlines',UAL:'United',DAL:'Delta',ACA:'Air Canada',AZG:'Silk Way',UZB:'Uzbekistan Airways',KZR:'Air Astana',AZE:'Azerbaijan Airlines',IRA:'Iran Air',IAW:'Iraqi Airways',FDX:'FedEx',UPS:'UPS',GEC:'Lufthansa Cargo',CLX:'Cargolux',MPH:'Martinair',UAF:'UAE Air Force',VJT:'VistaJet'};
 const TYPES = {A388:'A380',A359:'A350-900',A35K:'A350-1000',A332:'A330-200',A333:'A330-300',A339:'A330-900',A319:'A319',A320:'A320',A20N:'A320neo',A321:'A321',A21N:'A321neo',BCS3:'A220-300',B77W:'777-300ER',B77L:'777-200LR',B772:'777-200',B773:'777-300',B778:'777-8',B779:'777-9',B788:'787-8',B789:'787-9',B78X:'787-10',B738:'737-800',B737:'737-700',B38M:'737 MAX 8',B39M:'737 MAX 9',B744:'747-400',B748:'747-8',B763:'767-300',B752:'757-200',E190:'E190',E195:'E195',E75L:'E175',AT76:'ATR 72',DH8D:'Dash 8',C17:'C-17',GLF6:'Gulfstream G650',GLEX:'Global Express',CL60:'Challenger',A139:'AW139',A169:'AW169',EC35:'H135',S76:'S-76'};
@@ -246,7 +245,8 @@ function render(){
   document.querySelectorAll('#board .flaps').forEach(el => flaps(el, el.dataset.f, +el.dataset.n));
   drawChart();
   const n = planes.length;
-  $('status').textContent = demoMode ? 'Sample sky (live feed unreachable)' : `${n} aircraft within ${KM} km`;
+  $('count').textContent = demoMode ? '\u2013' : n;
+  $('status').textContent = demoMode ? 'Sample sky, live feed unreachable' : `Aircraft within ${KM} km`;
 }
 function drawArc(rate){
   // A gentle great-circle style arc; the plane sits further along when it's descending into the destination
