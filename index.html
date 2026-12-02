@@ -260,8 +260,10 @@ async function getJSON(url, opts){
 }
 async function fetchPlanes(){
   const nm = Math.ceil(KM/1.852) + 2;
-  for (const u of [`${FEED}/planes?lat=${LAT}&lon=${LON}&dist=${nm}`, `https://api.adsb.lol/v2/lat/${LAT}/lon/${LON}/dist/${nm}`]){
-    try { const d = await getJSON(u); const list = d.ac || d.aircraft; if (Array.isArray(list)) return list; } catch(e){}
+  const relay = `${FEED}/planes?lat=${LAT}&lon=${LON}&dist=${nm}`;
+  for (const u of [relay, relay, relay]){
+    try { const d = await getJSON(u + '&t=' + Date.now()); const list = d.ac || d.aircraft; if (Array.isArray(list)) return list; } catch(e){}
+    await new Promise(r => setTimeout(r, 1500));
   }
   throw new Error('feed');
 }
@@ -544,8 +546,9 @@ async function tick(){
     render(); await fetchRoutes(planes); render();
   } catch(e){
     failCount++;
-    if (!lastOk && failCount >= 3){ if (!demoMode){ demoMode = true; seedDemo(); } planes = prepare(DEMO_DATA()); render(); return; }
-    if (Date.now() - lastOk > 120000) showMsg('Reconnecting');
+    if (!lastOk) { $('status').textContent = 'Listening for aircraft'; }
+    if (Date.now() - lastOk > 120000) showMsg('Waiting for the flight feed');
+    if (failCount < 30) setTimeout(tick, 4000);
   }
 }
 function clock(){ $('clock').textContent = new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}); }
