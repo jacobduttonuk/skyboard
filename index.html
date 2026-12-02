@@ -110,6 +110,7 @@ const NAME = q.get('name') || 'Yas Island';
 const SHOW_GROUND = q.get('ground') === '1';
 const DEMO = q.get('demo') === '1';
 const REFRESH = 10000, ROWS = 7;
+const FEED = 'https://skyboard-feed.solitary-field-0a83.workers.dev';
 document.getElementById('place').textContent = NAME;
 
 const AIRLINES = {ETD:'Etihad Airways',UAE:'Emirates',FDB:'flydubai',ABY:'Air Arabia',ADY:'Air Arabia Abu Dhabi',WMT:'Wizz Air Abu Dhabi',QTR:'Qatar Airways',SVA:'Saudia',FAD:'flyadeal',KNE:'flynas',GFA:'Gulf Air',OMA:'Oman Air',OMS:'SalamAir',KAC:'Kuwait Airways',JZR:'Jazeera Airways',RJA:'Royal Jordanian',MEA:'Middle East Airlines',MSR:'EgyptAir',RAM:'Royal Air Maroc',THY:'Turkish Airlines',PGT:'Pegasus',BAW:'British Airways',VIR:'Virgin Atlantic',EZY:'easyJet',DLH:'Lufthansa',AFR:'Air France',KLM:'KLM',SWR:'Swiss',AUA:'Austrian',ITY:'ITA Airways',IBE:'Iberia',AFL:'Aeroflot',SIA:'Singapore Airlines',CPA:'Cathay Pacific',QFA:'Qantas',ANZ:'Air New Zealand',THA:'Thai Airways',MAS:'Malaysia Airlines',GIA:'Garuda Indonesia',PAL:'Philippine Airlines',CEB:'Cebu Pacific',AIC:'Air India',AXB:'Air India Express',IGO:'IndiGo',SEJ:'SpiceJet',AKJ:'Akasa Air',PIA:'PIA',ALK:'SriLankan',BBC:'Biman Bangladesh',RNA:'Nepal Airlines',ETH:'Ethiopian',KQA:'Kenya Airways',SAA:'South African',CCA:'Air China',CES:'China Eastern',CSN:'China Southern',KAL:'Korean Air',JAL:'Japan Airlines',ANA:'ANA',AAL:'American Airlines',UAL:'United',DAL:'Delta',ACA:'Air Canada',AZG:'Silk Way',UZB:'Uzbekistan Airways',KZR:'Air Astana',AZE:'Azerbaijan Airlines',IRA:'Iran Air',IAW:'Iraqi Airways',FDX:'FedEx',UPS:'UPS',GEC:'Lufthansa Cargo',CLX:'Cargolux',MPH:'Martinair',AUH:'Abu Dhabi Aviation',UAF:'UAE Air Force',VJT:'VistaJet'};
@@ -147,33 +148,36 @@ async function getJSON(url, opts){
 }
 async function fetchPlanes(){
   const nm = Math.ceil(KM/1.852) + 2;
-  const urls = [`https://api.adsb.lol/v2/lat/${LAT}/lon/${LON}/dist/${nm}`, `https://opendata.adsb.fi/api/v2/lat/${LAT}/lon/${LON}/dist/${nm}`];
+  const urls = [`${FEED}/planes?lat=${LAT}&lon=${LON}&dist=${nm}`, `https://api.adsb.lol/v2/lat/${LAT}/lon/${LON}/dist/${nm}`];
   for (const u of urls){ try { const d = await getJSON(u); const list = d.ac || d.aircraft; if (Array.isArray(list)) return list; } catch(e){} }
   throw new Error('feed');
 }
 function apt(a){ return a ? {code: a.iata || a.icao || '', city: a.location || a.municipality || a.name || '', name: a.name || ''} : null; }
+async function adsbdb(c){
+  const d = await getJSON(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(c)}`);
+  const f = d.response && d.response.flightroute;
+  if (!f) return null;
+  return {from: apt({iata:f.origin.iata_code, location:f.origin.municipality, name:f.origin.name}), to: apt({iata:f.destination.iata_code, location:f.destination.municipality, name:f.destination.name})};
+}
+const tried = new Map(); // callsign -> time of last lookup
 async function fetchRoutes(list){
-  const need = list.filter(a => cs(a) && !routes.has(cs(a))).slice(0, 25);
+  const now = Date.now();
+  const need = list.filter(a => cs(a) && !routes.get(cs(a)) && now - (tried.get(cs(a)) || 0) > 600000).slice(0, 8);
   if (!need.length) return;
+  need.forEach(a => tried.set(cs(a), now));
+  const left = [];
+  await Promise.all(need.map(async a => {
+    try { const r = await adsbdb(cs(a)); if (r) routes.set(cs(a), r); else left.push(a); } catch(e){ left.push(a); }
+  }));
+  if (!left.length) return;
   try {
-    const body = JSON.stringify({planes: need.map(a => ({callsign: cs(a), lat: a.lat, lng: a.lon}))});
-    const res = await getJSON('https://api.adsb.lol/api/0/routeset', {method:'POST', headers:{'Content-Type':'application/json'}, body});
-    const got = new Set();
+    const body = JSON.stringify({planes: left.map(a => ({callsign: cs(a), lat: a.lat, lng: a.lon}))});
+    const res = await getJSON(`${FEED}/routes`, {method:'POST', headers:{'Content-Type':'application/json'}, body});
     for (const r of res || []){
       const ap = r._airports || [];
-      if (ap.length >= 2){ routes.set(r.callsign, {from: apt(ap[0]), to: apt(ap[ap.length-1])}); got.add(r.callsign); }
+      if (ap.length >= 2) routes.set(r.callsign, {from: apt(ap[0]), to: apt(ap[ap.length-1])});
     }
-    need.forEach(a => { if (!got.has(cs(a))) routes.set(cs(a), null); });
-  } catch(e){
-    // Fallback: look up the nearest few one by one
-    for (const a of need.slice(0, 4)){
-      try {
-        const d = await getJSON(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs(a))}`);
-        const f = d.response && d.response.flightroute;
-        routes.set(cs(a), f ? {from: apt({iata:f.origin.iata_code, location:f.origin.municipality, name:f.origin.name}), to: apt({iata:f.destination.iata_code, location:f.destination.municipality, name:f.destination.name})} : null);
-      } catch(e2){ }
-    }
-  }
+  } catch(e){}
 }
 
 // ---------- Render ----------
