@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sky Board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: quiet, luxurious, a piece you leave on the wall
 IDEA: a split-flap departures board hung against the real sky outside
 PICTURE: the live sky itself (colour follows the sun), contrails drawn on a chart
-COLOUR and TYPE: sky gradient by sun height, ivory letters, one champagne accent; Instrument Serif + Inter Tight
+COLOUR and TYPE: sky gradient by sun height, ivory letters, one champagne accent; Inter Tight light at display sizes
 LAYOUT: 16:9, route as a big serif headline, sky chart right, board along the foot
 */
 :root{--ink:#f4efe4;--dim:rgba(244,239,228,.55);--faint:rgba(244,239,228,.16);--acc:#e9c98b;--tile:#16181d;--tile2:#101216}
@@ -25,7 +25,7 @@ body{font-family:"Inter Tight",system-ui,sans-serif;font-size:1.05vw;-webkit-fon
 header{display:flex;align-items:baseline;justify-content:space-between}
 .place{font:400 1.25vw/1 "Inter Tight";letter-spacing:.02em;color:var(--dim)}
 .place b{font-weight:500;color:var(--ink)}
-#clock{font:400 3.4vw/1 "Instrument Serif";font-variant-numeric:tabular-nums;letter-spacing:.01em}
+#clock{font:200 3.4vw/1 "Inter Tight";font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 #status{font-size:.95vw;color:var(--dim);margin-top:.5vw}
 main{display:grid;grid-template-columns:1.6fr 1fr;gap:3vw;min-height:0;align-items:center}
 .lbl{font:500 .82vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
@@ -33,10 +33,10 @@ main{display:grid;grid-template-columns:1.6fr 1fr;gap:3vw;min-height:0;align-ite
 #who{display:flex;align-items:center;gap:1.4vw}
 #airline{font:300 1.5vw/1.2 "Inter Tight";margin-top:.45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .route{display:grid;grid-template-columns:minmax(0,1fr) 12vw minmax(0,1fr);align-items:end;gap:1.6vw;margin-top:2vw}
-.end .city{font:400 4.6vw/1 "Instrument Serif";letter-spacing:-.01em;margin-top:.8vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.end .city{font:200 4.6vw/1 "Inter Tight";letter-spacing:-.035em;margin-top:.8vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .end .apt{font:300 .95vw/1.3 "Inter Tight";color:var(--dim);margin-top:.7vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .end.to{text-align:right}.end.to .flaps{justify-content:flex-end}
-.end .city.unknown{font-style:italic;color:var(--dim);font-size:3.4vw}
+.end .city.unknown{color:var(--dim);font-size:3.4vw}
 #arc{width:100%;height:auto;margin-bottom:2.6vw;overflow:visible}
 .flaps{display:flex;gap:.22vw}
 .f{position:relative;display:inline-grid;place-items:center;border-radius:.3vw;font-family:"Inter Tight";font-weight:500;color:var(--ink);background:linear-gradient(180deg,#22252b 0%,var(--tile) 49.6%,var(--tile2) 50.4%,#0c0d10 100%);box-shadow:0 .5vw 1vw rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);font-variant-numeric:tabular-nums;perspective:400px}
@@ -47,7 +47,7 @@ main{display:grid;grid-template-columns:1.6fr 1fr;gap:3vw;min-height:0;align-ite
 .md .f{width:1.9vw;height:2.6vw;font-size:1.7vw}
 .sm .f{width:1.25vw;height:1.75vw;font-size:1.1vw;border-radius:.2vw}
 .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.4vw;margin-top:1.8vw;padding-top:1.2vw;border-top:1px solid var(--faint)}
-.stats b{display:block;font:400 2vw/1.1 "Instrument Serif";margin-top:.5vw;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats b{display:block;font:300 2vw/1.1 "Inter Tight";letter-spacing:-.02em;margin-top:.5vw;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stats b small{font:300 .9vw "Inter Tight";color:var(--dim);margin-left:.3vw}
 .up{color:var(--acc)}
 #chartbox{position:relative;height:100%;min-height:0;display:grid;place-items:center}
@@ -55,9 +55,9 @@ main{display:grid;grid-template-columns:1.6fr 1fr;gap:3vw;min-height:0;align-ite
 table{width:100%;border-collapse:collapse}
 th{text-align:left;padding:0 1vw .7vw 0;font:500 .78vw/1 "Inter Tight";letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 td{padding:.4vw 1vw .4vw 0;border-top:1px solid var(--faint);font:300 1.15vw/1.2 "Inter Tight";white-space:nowrap}
-td.city{font:400 1.55vw/1 "Instrument Serif";max-width:13vw;overflow:hidden;text-overflow:ellipsis}
+td.city{font:300 1.4vw/1 "Inter Tight";max-width:13vw;overflow:hidden;text-overflow:ellipsis}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-#empty{display:none;font:italic 400 4.4vw/1.1 "Instrument Serif";color:var(--dim)}
+#empty{display:none;font:200 4.4vw/1.1 "Inter Tight";color:var(--dim)}
 #msg{position:absolute;right:3.6vw;bottom:1vw;font-size:.85vw;color:var(--dim);display:none}
 @media (prefers-reduced-motion:reduce){.f.flip{animation:none}}
 </style>
