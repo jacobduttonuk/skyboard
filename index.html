@@ -38,6 +38,12 @@ main{display:grid;grid-template-columns:1.6fr 1fr;gap:3vw;min-height:0;align-ite
 .end .apt{font:300 .95vw/1.3 "Inter Tight";color:var(--dim);margin-top:.7vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .end.to{text-align:right}.end.to .flaps{justify-content:flex-end}
 .end .city.unknown{color:var(--dim);font-size:3.4vw}
+.tail{width:4.6vw;height:4.6vw;flex:none;border-radius:.7vw;display:grid;place-items:center;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 .5vw 1vw rgba(0,0,0,.25)}
+.tail img{width:78%;height:78%;object-fit:contain}
+.end .city .flag{height:2.1vw;width:auto;border-radius:.25vw;margin-right:1vw;vertical-align:.45vw;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+td .flag{height:.95vw;width:auto;border-radius:2px;margin-right:.6vw;vertical-align:.05vw;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.lg{display:inline-block;width:1.9vw;height:1.9vw;vertical-align:middle;margin-right:.7vw}.lg img{width:100%;height:100%;object-fit:contain}
+td .flaps{display:inline-flex;vertical-align:middle}
 #arc{width:100%;height:auto;margin-bottom:2.6vw;overflow:visible}
 .flaps{display:flex;gap:.22vw}
 .f{position:relative;display:inline-grid;place-items:center;border-radius:.3vw;font-family:"Inter Tight";font-weight:500;color:var(--ink);background:linear-gradient(180deg,#22252b 0%,var(--tile) 49.6%,var(--tile2) 50.4%,#0c0d10 100%);box-shadow:0 .5vw 1vw rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);font-variant-numeric:tabular-nums;perspective:400px}
@@ -77,11 +83,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <section>
       <div id="empty">A clear sky, for now.</div>
       <div id="heroBody">
-        <div id="who"><div class="flaps xl" id="callsign"></div><div><div class="lbl acc" id="heroLbl">Overhead now</div><div id="airline"></div></div></div>
+        <div id="who"><div class="tail" id="tail"></div><div class="flaps xl" id="callsign"></div><div><div class="lbl acc" id="heroLbl">Overhead now</div><div id="airline"></div></div></div>
         <div class="route">
-          <div class="end"><div class="lbl">From</div><div class="flaps md" id="fromCode" style="margin-top:.8vw"></div><div class="city" id="fromCity"></div><div class="apt" id="fromApt"></div></div>
+          <div class="end"><div class="lbl">From</div><div class="flaps md" id="fromCode" style="margin-top:.8vw"></div><div class="city"><img class="flag" id="fromFlag" alt=""><span id="fromCity"></span></div><div class="apt" id="fromApt"></div></div>
           <svg id="arc" viewBox="0 0 100 30"></svg>
-          <div class="end to"><div class="lbl">To</div><div class="flaps md" id="toCode" style="margin-top:.8vw"></div><div class="city" id="toCity"></div><div class="apt" id="toApt"></div></div>
+          <div class="end to"><div class="lbl">To</div><div class="flaps md" id="toCode" style="margin-top:.8vw"></div><div class="city"><img class="flag" id="toFlag" alt=""><span id="toCity"></span></div><div class="apt" id="toApt"></div></div>
         </div>
         <div class="stats">
           <div><span class="lbl">Aircraft</span><b id="sType">-</b></div>
@@ -233,15 +239,15 @@ async function fetchPlanes(){
   }
   throw new Error('feed');
 }
-const apt = a => a ? {code:a.iata||a.icao||'', city:a.location||a.municipality||a.name||'', name:a.name||''} : null;
+const apt = a => a ? {code:a.iata||a.icao||'', city:a.location||a.municipality||a.name||'', name:a.name||'', cc:(a.countryiso2||a.country_iso_name||'').toLowerCase()} : null;
 async function adsbdb(c){
   const d = await getJSON(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(c)}`);
   const f = d.response && d.response.flightroute; if (!f) return null;
-  return {from: apt({iata:f.origin.iata_code, location:f.origin.municipality, name:f.origin.name}), to: apt({iata:f.destination.iata_code, location:f.destination.municipality, name:f.destination.name})};
+  return {al: f.airline && f.airline.icao, from: apt({iata:f.origin.iata_code, location:f.origin.municipality, name:f.origin.name, country_iso_name:f.origin.country_iso_name}), to: apt({iata:f.destination.iata_code, location:f.destination.municipality, name:f.destination.name, country_iso_name:f.destination.country_iso_name})};
 }
 async function fetchRoutes(list){
   const now = Date.now();
-  const need = list.filter(a => cs(a) && !routes.get(cs(a)) && now-(tried.get(cs(a))||0) > 600000).slice(0, 8);
+  const need = list.filter(a => cs(a) && !routes.get(cs(a)) && now-(tried.get(cs(a))||0) > 600000).slice(0, 14);
   if (!need.length) return;
   need.forEach(a => tried.set(cs(a), now));
   const left = [];
@@ -253,14 +259,24 @@ async function fetchRoutes(list){
   } catch(e){}
 }
 
+const LOGO = c => `https://raw.githubusercontent.com/Jxck-S/airline-logos/main/flightaware_logos/${c}.png`;
+const opIcao = a => { const r = routes.get(cs(a)); if (r && r.al) return r.al; const c = cs(a); return /^[A-Z]{3}\d/.test(c) ? c.slice(0,3) : ''; };
+const logoImg = a => { const c = opIcao(a); return c ? `<img src="${LOGO(c)}" alt="" onerror="this.remove()">` : ''; };
+const flagImg = cc => /^[a-z]{2}$/.test(cc||'') ? `<img class="flag" src="https://flagcdn.com/w80/${cc}.png" alt="">` : '';
+function setFlag(el, cc){ if (/^[a-z]{2}$/.test(cc||'')){ const src = `https://flagcdn.com/w80/${cc}.png`; if (el.getAttribute('src') !== src) el.src = src; el.style.display = ''; } else el.style.display = 'none'; }
+let shown = [], lastTail = null;
+
 // ---------- Render ----------
 function render(){
-  const hero = planes[0];
+  shown = planes.filter(a => routes.get(cs(a)));
+  const hero = shown[0];
   $('empty').style.display = hero ? 'none' : 'block';
   $('heroBody').style.display = hero ? 'block' : 'none';
   if (hero){
     const c = cs(hero) || hero.r || hero.hex.toUpperCase(), r = routes.get(cs(hero));
     flaps($('callsign'), c, 7);
+    const ic = opIcao(hero); if (ic !== lastTail){ lastTail = ic; $('tail').innerHTML = logoImg(hero); $('tail').style.display = ic ? '' : 'none'; }
+    setFlag($('fromFlag'), r && r.from.cc); setFlag($('toFlag'), r && r.to.cc);
     $('heroLbl').textContent = hero._g.dist < 3 ? 'Overhead now' : 'Closest to you';
     $('airline').textContent = airline(c) || (hero.r ? 'Registration ' + hero.r : 'Private or unlisted');
     flaps($('fromCode'), r ? r.from.code : '', 3);
@@ -279,17 +295,17 @@ function render(){
     $('sHdg').innerHTML = typeof hero.track === 'number' ? Math.round(hero.track) + '°<small>' + compass(hero.track) + '</small>' : '-';
     drawArc(rate);
   }
-  $('board').innerHTML = planes.slice(1, ROWS+1).map(a => {
+  $('board').innerHTML = shown.slice(1, ROWS+1).map(a => {
     const c = cs(a) || a.r || a.hex.toUpperCase(), r = routes.get(cs(a));
     const alt = typeof a.alt_baro === 'number' ? fmt(a.alt_baro) + ' ft' : 'Ground';
-    return `<tr><td><span class="flaps sm" data-f="${esc(c)}" data-n="7"></span></td>
-      <td><span class="flaps sm" data-f="${esc(r ? r.from.code : '')}" data-n="3"></span></td><td class="city">${esc(r ? r.from.city : '')}</td>
-      <td><span class="flaps sm" data-f="${esc(r ? r.to.code : '')}" data-n="3"></span></td><td class="city">${esc(r ? r.to.city : '')}</td>
+    return `<tr><td><span class="lg">${logoImg(a)}</span><span class="flaps sm" data-f="${esc(c)}" data-n="7"></span></td>
+      <td><span class="flaps sm" data-f="${esc(r ? r.from.code : '')}" data-n="3"></span></td><td class="city">${r ? flagImg(r.from.cc) : ''}${esc(r ? r.from.city : '')}</td>
+      <td><span class="flaps sm" data-f="${esc(r ? r.to.code : '')}" data-n="3"></span></td><td class="city">${r ? flagImg(r.to.cc) : ''}${esc(r ? r.to.city : '')}</td>
       <td>${esc(typeName(a.t))}</td><td class="n">${alt}</td><td class="n">${a._g.dist.toFixed(1)} km</td></tr>`;
   }).join('');
   document.querySelectorAll('#board .flaps').forEach(el => flaps(el, el.dataset.f, +el.dataset.n));
   drawChart();
-  const n = planes.length;
+  const n = shown.length;
   $('count').textContent = demoMode ? '\u2013' : n;
   $('status').textContent = demoMode ? 'Sample sky, live feed unreachable' : `Aircraft within ${KM} km`;
 }
@@ -309,21 +325,21 @@ function drawChart(){
   [['N',0,-106],['E',106,1.6],['S',0,109],['W',-106,1.6]].forEach(([t,x,y]) => s += `<text x="${x}" y="${y}" fill="rgba(244,239,228,.6)" font-size="5" text-anchor="middle" font-family="Inter Tight" font-weight="500">${t}</text>`);
   [1/3,2/3].forEach(f => s += `<circle r="${96*f}" fill="none" stroke="rgba(244,239,228,.1)" stroke-width=".3"/><text x="${(96*f*0.71+1.5).toFixed(1)}" y="${(-96*f*0.71).toFixed(1)}" fill="rgba(244,239,228,.4)" font-size="3.8" font-family="Inter Tight">${Math.round(KM*f)} km</text>`);
   // Contrails
-  for (const a of planes){
+  for (const a of shown){
     const tr = trails.get(a.hex); if (!tr || tr.length < 2) continue;
-    const hero = a === planes[0];
+    const hero = a === shown[0];
     for (let i=1;i<tr.length;i++){
       const o = (i/tr.length)*(hero ? .75 : .4);
       s += `<line x1="${(tr[i-1].e*sc).toFixed(1)}" y1="${(-tr[i-1].n*sc).toFixed(1)}" x2="${(tr[i].e*sc).toFixed(1)}" y2="${(-tr[i].n*sc).toFixed(1)}" stroke="${hero?'#e9c98b':'#f4efe4'}" stroke-opacity="${o.toFixed(2)}" stroke-width="${hero?1:.6}" stroke-linecap="round"/>`;
     }
   }
   s += `<circle r="1.6" fill="#f4efe4"/><circle r="4.5" fill="none" stroke="rgba(244,239,228,.35)" stroke-width=".3"/><text y="10" fill="rgba(244,239,228,.6)" font-size="3.8" text-anchor="middle" font-family="Inter Tight">Home</text>`;
-  [...planes].reverse().forEach(a => {
-    const x = a._g.east*sc, y = -a._g.north*sc, hero = a === planes[0];
+  [...shown].reverse().forEach(a => {
+    const x = a._g.east*sc, y = -a._g.north*sc, hero = a === shown[0];
     if (Math.hypot(x,y) > 98) return;
     const col = hero ? '#e9c98b' : '#f4efe4', k = hero ? 1.1 : .7;
     s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.track||0}) scale(${k})"><path d="${PLANE}" fill="${col}"/></g>`;
-    if (hero || planes.indexOf(a) < 4) s += `<text x="${(x+6).toFixed(1)}" y="${(y-5).toFixed(1)}" fill="${col}" font-size="${hero?5:3.8}" font-family="Inter Tight" font-weight="500" letter-spacing=".3">${esc(cs(a) || a.r || '')}</text>`;
+    if (hero || shown.indexOf(a) < 4) s += `<text x="${(x+6).toFixed(1)}" y="${(y-5).toFixed(1)}" fill="${col}" font-size="${hero?5:3.8}" font-family="Inter Tight" font-weight="500" letter-spacing=".3">${esc(cs(a) || a.r || '')}</text>`;
   });
   $('chart').innerHTML = s;
 }
